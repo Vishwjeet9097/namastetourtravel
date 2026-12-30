@@ -1,0 +1,18 @@
+{
+  "name": "Namaste Tour & Travels",
+  "short_name": "Namaste Travels",
+  "description": "Buddhist Circuit tour packages, private AC car rentals, Gaya Airport pickups, and local guides in Bodh Gaya, Gaya, Bihar, India.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBF7EF",
+  "theme_color": "#063B40",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

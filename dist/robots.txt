@@ -1,0 +1,18 @@
+# Namaste Tour & Travels — Bodh Gaya, Gaya, Bihar, India
+# https://namastetourtravel.in
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+Sitemap: https://namastetourtravel.in/sitemap.xml
+Host: namastetourtravel.in

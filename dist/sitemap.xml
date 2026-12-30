@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://namastetourtravel.in/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://namastetourtravel.in/og-image.jpg</image:loc>
+      <image:title>Namaste Tour &amp; Travels Logo — Near Mahabodhi Temple, Bodhgaya, Gaya, Bihar</image:title>
+      <image:caption>Namaste Tour &amp; Travels near Birla Dharmshala and Mahabodhi Temple in Bodh Gaya (Bodhgaya), Gaya, Bihar. Buddhist Circuit tour packages, private AC cars, SUVs, Tempo Travellers, and Gaya Airport taxi.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://namastetourtravel.in/assets/namaste-logo-transparent.png</image:loc>
+      <image:title>Namaste Tour &amp; Travels — Bodh Gaya, Gaya, Bihar Official Logo</image:title>
+    </image:image>
+  </url>
+
+  <url>
+    <loc>https://namastetourtravel.in/#tours</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <image:image>
+      <image:loc>https://namastetourtravel.in/og-image.jpg</image:loc>
+      <image:title>Namaste Tour &amp; Travels — Bodhgaya, Gaya, Rajgir &amp; Nalanda Tour Packages</image:title>
+    </image:image>
+  </url>
+
+  <url>
+    <loc>https://namastetourtravel.in/#fleet</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+
+  <url>
+    <loc>https://namastetourtravel.in/#guide</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <url>
+    <loc>https://namastetourtravel.in/#globe</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+
+  <url>
+    <loc>https://namastetourtravel.in/#about</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+
+  <url>
+    <loc>https://namastetourtravel.in/#contact</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.90</priority>
+  </url>
+</urlset>
