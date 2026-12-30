@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, Suspense } from 'react';
 import { Tour } from '../../data/tours';
+import { SacredLoader } from '../ui/SacredLoader';
 
 const LazyInteractiveGlobe3D = React.lazy(() =>
   import('./InteractiveGlobe3D').then((m) => ({ default: m.InteractiveGlobe3D })),
@@ -10,9 +11,8 @@ interface DeferredGlobeProps {
 }
 
 /**
- * Defers loading the Three.js 3D globe bundle and its procedural scene modules
- * until the visitor scrolls near the section, dramatically reducing initial
- * dev-mode HTTP request bursts.
+ * Defers loading the interactive circuit map bundle until the visitor scrolls
+ * near the section, displaying the Sacred Teal & Gold loader meanwhile.
  */
 export const DeferredGlobe: React.FC<DeferredGlobeProps> = ({ onOpenTour }) => {
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -41,24 +41,21 @@ export const DeferredGlobe: React.FC<DeferredGlobeProps> = ({ onOpenTour }) => {
       {shouldLoad ? (
         <Suspense
           fallback={
-            <section
-              id="explore-globe"
-              className="bg-primary-deep py-20 text-center text-gold-light font-heading text-[12px] uppercase tracking-[0.12em]"
-            >
-              Loading Interactive Pilgrimage Circuit Map...
-            </section>
+            <SacredLoader
+              variant="section"
+              label="Loading Sacred Circuit Map"
+              sublabel="Bodh Gaya · Rajgir · Nalanda"
+            />
           }
         >
           <LazyInteractiveGlobe3D onOpenTour={onOpenTour} />
         </Suspense>
       ) : (
-        <section
-          id="explore-globe"
-          aria-label="Interactive pilgrimage circuit map"
-          className="bg-primary-deep py-24 text-center text-gold-light/80 font-heading text-[12px] uppercase tracking-[0.12em]"
-        >
-          Scroll to explore Bihar&apos;s Interactive Pilgrimage Circuit Map
-        </section>
+        <SacredLoader
+          variant="section"
+          label="Bihar Pilgrimage Circuit Map"
+          sublabel="Scroll to explore sacred sites"
+        />
       )}
     </div>
   );

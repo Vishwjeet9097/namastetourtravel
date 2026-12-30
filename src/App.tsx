@@ -19,6 +19,7 @@ import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
 import { BookingPrefill } from './utils/whatsapp';
 import { usePageSeo } from './hooks/usePageSeo';
 import { RENEWAL_CONFIG, isRenewalNoticeDue } from './utils/renewalNotice';
+import { SacredLoader } from './components/ui/SacredLoader';
 
 // Lazy-load secondary pages & modals so initial home load issues far fewer parallel requests
 const TourModal = React.lazy(() =>
@@ -59,9 +60,11 @@ function getPageFromHash(): PageId {
 }
 
 const PageLoader: React.FC = () => (
-  <div className="min-h-[420px] flex items-center justify-center bg-ivory text-primary font-heading text-[12px] font-bold uppercase tracking-[0.1em]">
-    Loading Sacred Page...
-  </div>
+  <SacredLoader
+    variant="page"
+    label="Loading Sacred Page"
+    sublabel="Namasté Tour & Travels · Bodh Gaya"
+  />
 );
 
 export default function App() {
@@ -216,7 +219,11 @@ export default function App() {
       <WhatsAppFloat />
 
       {activeTour && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <SacredLoader variant="overlay" label="Loading Tour Details" />
+          }
+        >
           <TourModal
             tour={activeTour}
             onClose={() => setActiveTour(null)}
@@ -225,7 +232,11 @@ export default function App() {
         </Suspense>
       )}
       {adviceOpen && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <SacredLoader variant="overlay" label="Opening Booking Desk" />
+          }
+        >
           <AdviceModal
             open={adviceOpen}
             preselectedTour={adviceTour}
@@ -235,7 +246,9 @@ export default function App() {
         </Suspense>
       )}
       {searchOpen && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={<SacredLoader variant="overlay" label="Opening Search" />}
+        >
           <SearchModal
             open={searchOpen}
             onClose={() => setSearchOpen(false)}
@@ -245,7 +258,11 @@ export default function App() {
         </Suspense>
       )}
       {renewalOpen && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <SacredLoader variant="overlay" label="Opening Notice" />
+          }
+        >
           <RenewalNoticeModal
             open={renewalOpen}
             onClose={() => setRenewalOpen(false)}
