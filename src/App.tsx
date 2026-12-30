@@ -18,6 +18,7 @@ import { Footer } from './components/layout/Footer';
 import { WhatsAppFloat } from './components/ui/WhatsAppFloat';
 import { BookingPrefill } from './utils/whatsapp';
 import { usePageSeo } from './hooks/usePageSeo';
+import { RENEWAL_CONFIG, isRenewalNoticeDue } from './utils/renewalNotice';
 
 // Lazy-load secondary pages & modals so initial home load issues far fewer parallel requests
 const TourModal = React.lazy(() =>
@@ -28,6 +29,11 @@ const AdviceModal = React.lazy(() =>
 );
 const SearchModal = React.lazy(() =>
   import('./components/ui/SearchModal').then((m) => ({ default: m.SearchModal })),
+);
+const RenewalNoticeModal = React.lazy(() =>
+  import('./components/ui/RenewalNoticeModal').then((m) => ({
+    default: m.RenewalNoticeModal,
+  })),
 );
 const ToursPage = React.lazy(() =>
   import('./components/pages/ToursPage').then((m) => ({ default: m.ToursPage })),
@@ -67,9 +73,18 @@ export default function App() {
   const [adviceTour, setAdviceTour] = useState<Tour | null>(null);
   const [bookingPrefill, setBookingPrefill] = useState<BookingPrefill | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [renewalOpen, setRenewalOpen] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   usePageSeo(activePage);
+
+  useEffect(() => {
+    if (!isRenewalNoticeDue(RENEWAL_CONFIG.noticeDate)) return;
+    const timer = window.setTimeout(() => {
+      setRenewalOpen(true);
+    }, RENEWAL_CONFIG.delayMs);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -249,6 +264,14 @@ export default function App() {
             onClose={() => setSearchOpen(false)}
             onSelectTour={setActiveTour}
             onBookPrefill={handleOpenBooking}
+          />
+        </Suspense>
+      )}
+      {renewalOpen && (
+        <Suspense fallback={null}>
+          <RenewalNoticeModal
+            open={renewalOpen}
+            onClose={() => setRenewalOpen(false)}
           />
         </Suspense>
       )}
