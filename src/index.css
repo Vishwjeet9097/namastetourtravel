@@ -208,3 +208,54 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sacred Teal & Gold theme styling for Leaflet map controls & custom pins */
+.sacred-osm-tiles {
+  filter: sepia(0.14) saturate(0.86) contrast(1.03) brightness(1.01);
+}
+
+.sacred-pin-icon {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(235, 195, 75, 0.45) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 24px rgba(4, 40, 44, 0.35) !important;
+  margin-right: 12px !important;
+  margin-bottom: 26px !important;
+}
+
+.leaflet-control-zoom a {
+  background-color: rgba(4, 40, 44, 0.94) !important;
+  color: #f7df8c !important;
+  border-bottom: 1px solid rgba(235, 195, 75, 0.25) !important;
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 28px !important;
+  font-weight: 700 !important;
+}
+
+.leaflet-control-zoom a:last-child {
+  border-bottom: none !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: #ebc34b !important;
+  color: #04282c !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(4, 40, 44, 0.78) !important;
+  color: rgba(251, 247, 239, 0.78) !important;
+  font-size: 9px !important;
+  padding: 1px 6px !important;
+  border-top-left-radius: 8px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #f7df8c !important;
+}
+

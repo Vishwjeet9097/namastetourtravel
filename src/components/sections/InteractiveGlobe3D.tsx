@@ -1,12 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  APIProvider,
-  Map as GoogleMap,
-  AdvancedMarker,
-  InfoWindow,
-  useMap,
-  useAdvancedMarkerRef,
-} from '@vis.gl/react-google-maps';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   Maximize2,
   Minimize2,
@@ -16,6 +10,7 @@ import {
   MessageCircle,
   ArrowRight,
   Layers,
+  X,
 } from 'lucide-react';
 import { TOURS, Tour } from '../../data/tours';
 import { SectionHeading } from '../ui/SectionHeading';
@@ -68,228 +63,229 @@ const CIRCUIT_STOPS = [
   },
 ];
 
-const DEFAULT_CENTER = { lat: 24.88, lng: 85.2 };
+const DEFAULT_CENTER: [number, number] = [24.88, 85.2];
 const DEFAULT_ZOOM = 9;
+const ROUTE_COORDS: [number, number][] = CIRCUIT_STOPS.map((s) => [s.lat, s.lng]);
 
-interface SacredRoutePolylineProps {
-  path: Array<{ lat: number; lng: number }>;
-}
-
-const SacredRoutePolyline: React.FC<SacredRoutePolylineProps> = ({ path }) => {
-  const map = useMap();
-  const polylineRef = useRef<google.maps.Polyline | null>(null);
-
-  useEffect(() => {
-    if (!map) return;
-
-    const line = new google.maps.Polyline({
-      path,
-      geodesic: true,
-      strokeColor: '#C99622',
-      strokeOpacity: 0.92,
-      strokeWeight: 3.5,
-      icons: [
+function createTileLayers(mode: MapMode): L.TileLayer[] {
+  if (mode === 'hybrid') {
+    return [
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         {
-          icon: {
-            path: 'M 0,-1 0,1',
-            strokeOpacity: 1,
-            strokeColor: '#063B40',
-            scale: 2.4,
-          },
-          offset: '0',
-          repeat: '18px',
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19,
         },
-      ],
-    });
-    line.setMap(map);
-    polylineRef.current = line;
+      ),
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: '',
+          maxZoom: 19,
+        },
+      ),
+    ];
+  }
 
-    return () => {
-      line.setMap(null);
-      polylineRef.current = null;
-    };
-  }, [map, path]);
+  if (mode === 'terrain') {
+    return [
+      L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap &copy; OpenTopoMap',
+        maxZoom: 17,
+      }),
+    ];
+  }
 
-  return null;
-};
-
-interface MapCameraSyncProps {
-  selectedTour: Tour | null;
-  resetSignal: number;
+  // Default "Map": permanently free OpenStreetMap Standard tiles with warm theme tint
+  return [
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+      className: 'sacred-osm-tiles',
+      maxZoom: 19,
+    }),
+  ];
 }
 
-const MapCameraSync: React.FC<MapCameraSyncProps> = ({
-  selectedTour,
-  resetSignal,
-}) => {
-  const map = useMap();
+function buildPinIcon(order: number, label: string, selected: boolean): L.DivIcon {
+  const pillClass = selected
+    ? 'bg-gold text-primary-deep border-primary-deep scale-105 sm:scale-110'
+    : 'bg-primary-deep text-gold-light border-gold hover:scale-105';
+  const badgeClass = selected
+    ? 'bg-primary-deep text-gold'
+    : 'bg-gold text-primary-deep';
 
-  useEffect(() => {
-    if (!map || !selectedTour) return;
-    map.panTo({
-      lat: selectedTour.coordinates.lat,
-      lng: selectedTour.coordinates.lng,
-    });
-    map.setZoom(14);
-  }, [map, selectedTour]);
+  const html = `
+    <div class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-full border sm:border-2 shadow-[0_6px_16px_rgba(4,40,44,0.34)] transition-transform cursor-pointer whitespace-nowrap ${pillClass}">
+      <span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full inline-flex items-center justify-center font-heading text-[9px] sm:text-[11px] font-extrabold shrink-0 ${badgeClass}">${order}</span>
+      <span class="font-heading text-[9.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.02em] sm:tracking-[0.03em] pr-0.5">${label}</span>
+    </div>
+  `;
 
-  useEffect(() => {
-    if (!map || resetSignal === 0) return;
-    map.panTo(DEFAULT_CENTER);
-    map.setZoom(DEFAULT_ZOOM);
-  }, [map, resetSignal]);
-
-  return null;
-};
-
-interface SacredPinProps {
-  tour: Tour;
-  order: number;
-  selected: boolean;
-  onSelect: (tour: Tour) => void;
-  onCloseInfo: () => void;
-  onOpenTour: (tour: Tour) => void;
+  return L.divIcon({
+    className: 'sacred-pin-icon',
+    html,
+    iconSize: undefined,
+    iconAnchor: [48, 16],
+  });
 }
-
-const SacredPin: React.FC<SacredPinProps> = ({
-  tour,
-  order,
-  selected,
-  onSelect,
-  onCloseInfo,
-  onOpenTour,
-}) => {
-  const [markerRef, marker] = useAdvancedMarkerRef();
-
-  const googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${tour.coordinates.lat},${tour.coordinates.lng}`;
-  const carWaLink = buildWhatsAppUrl(
-    `Namasté! I want to book a private car to visit ${tour.title} (${tour.location}). Please share fare.`,
-  );
-
-  return (
-    <>
-      <AdvancedMarker
-        ref={markerRef}
-        position={tour.coordinates}
-        title={tour.title}
-        onClick={() => onSelect(tour)}
-        zIndex={selected ? 50 : 10 + order}
-      >
-        <div
-          className={`flex items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-2.5 sm:py-1.5 rounded-full border sm:border-2 shadow-[0_6px_16px_rgba(4,40,44,0.34)] transition-transform cursor-pointer ${
-            selected
-              ? 'bg-gold text-primary-deep border-primary-deep scale-105 sm:scale-110'
-              : 'bg-primary-deep text-gold-light border-gold hover:scale-105'
-          }`}
-        >
-          <span
-            className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full inline-flex items-center justify-center font-heading text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
-              selected
-                ? 'bg-primary-deep text-gold'
-                : 'bg-gold text-primary-deep'
-            }`}
-          >
-            {order}
-          </span>
-          <span className="font-heading text-[9.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.02em] sm:tracking-[0.03em] whitespace-nowrap pr-0.5">
-            {CIRCUIT_STOPS.find((s) => s.id === tour.id)?.shortLabel ?? tour.title}
-          </span>
-        </div>
-      </AdvancedMarker>
-
-      {selected && marker && (
-        <InfoWindow anchor={marker} maxWidth={256} onCloseClick={onCloseInfo}>
-          <div className="w-[198px] sm:w-[238px] p-0.5 text-ink font-body overflow-hidden">
-            <div className="w-full h-[76px] sm:h-[104px] rounded-[8px] sm:rounded-[10px] overflow-hidden mb-1.5 sm:mb-2 bg-sky-tint">
-              <SafeImage
-                src={tour.image}
-                alt={tour.alt}
-                fallbackTitle={tour.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <p className="font-heading text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.07em] text-[#C99622] leading-none mb-0.5">
-              {tour.badgeLabel}
-            </p>
-            <h4 className="font-heading text-[11.5px] sm:text-[13px] font-extrabold uppercase text-[#063B40] leading-tight mb-0.5 sm:mb-1">
-              {tour.title}
-            </h4>
-            <p className="text-[10px] sm:text-[11px] text-[#4C6366] mb-2 leading-snug">
-              {tour.duration} · {tour.departure}
-            </p>
-            <div className="flex flex-wrap gap-1 sm:gap-1.5">
-              <button
-                type="button"
-                onClick={() => onOpenTour(tour)}
-                className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-[#063B40] text-[#F7DF8C] text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.03em] cursor-pointer"
-              >
-                <span>Guide</span>
-                <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
-              </button>
-              <a
-                href={carWaLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-[#1F8A5B] text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.03em]"
-              >
-                <MessageCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
-                <span>Book Car</span>
-              </a>
-              <a
-                href={googleMapsLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-[#F4ECE0] text-[#063B40] border border-[#E0D3BC] text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.03em]"
-              >
-                <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
-                <span>Route</span>
-              </a>
-            </div>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-};
 
 /**
- * Real interactive Google Map showcasing the Bihar Buddhist Pilgrimage Circuit
- * (Bodh Gaya, Great Buddha Statue, Rajgir, and Nalanda) with custom gold-and-teal
- * AdvancedMarker pins, route polyline, map/satellite/terrain modes, and site cards.
+ * Free, zero-API-key interactive Leaflet map showcasing the Bihar Buddhist
+ * Pilgrimage Circuit (Bodh Gaya, Great Buddha Statue, Rajgir, and Nalanda)
+ * with OpenStreetMap, Esri Satellite, and OpenTopoMap terrain modes.
  */
 export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
   onOpenTour,
 }) => {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const markersRef = useRef<Record<string, L.Marker>>({});
+  const hasInteractedRef = useRef(false);
 
   const [selectedId, setSelectedId] = useState<string | null>('mahabodhi-temple');
   const [mapMode, setMapMode] = useState<MapMode>('roadmap');
   const [fullscreen, setFullscreen] = useState(false);
-  const [resetSignal, setResetSignal] = useState(0);
 
   const selectedTour = TOURS.find((t) => t.id === selectedId) || null;
-  const routePath = CIRCUIT_STOPS.map((s) => ({ lat: s.lat, lng: s.lng }));
+  const selectedStop = CIRCUIT_STOPS.find((s) => s.id === selectedId) || null;
 
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: DEFAULT_CENTER,
+      zoom: DEFAULT_ZOOM,
+      zoomControl: false,
+      scrollWheelZoom: true,
+      attributionControl: true,
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    map.attributionControl.setPrefix(false);
+
+    const tileGroup = L.layerGroup(createTileLayers('roadmap')).addTo(map);
+    tileLayerGroupRef.current = tileGroup;
+
+    // Sacred teal under-stroke + burnished gold dashed pilgrimage route
+    L.polyline(ROUTE_COORDS, {
+      color: '#063B40',
+      weight: 5.5,
+      opacity: 0.42,
+      lineCap: 'round',
+      lineJoin: 'round',
+    }).addTo(map);
+
+    L.polyline(ROUTE_COORDS, {
+      color: '#C99622',
+      weight: 3.2,
+      opacity: 0.96,
+      dashArray: '8 8',
+      lineCap: 'round',
+      lineJoin: 'round',
+    }).addTo(map);
+
+    // Pinned sacred stops
+    CIRCUIT_STOPS.forEach((stop) => {
+      const marker = L.marker([stop.lat, stop.lng], {
+        icon: buildPinIcon(stop.order, stop.shortLabel, stop.id === 'mahabodhi-temple'),
+        title: stop.label,
+        zIndexOffset: stop.id === 'mahabodhi-temple' ? 500 : stop.order * 10,
+      }).addTo(map);
+
+      marker.on('click', () => {
+        hasInteractedRef.current = true;
+        setSelectedId(stop.id);
+      });
+
+      markersRef.current[stop.id] = marker;
+    });
+
+    // Fit full circuit cleanly on initial load
+    map.fitBounds(L.latLngBounds(ROUTE_COORDS), {
+      padding: [56, 56],
+      maxZoom: 10,
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      tileLayerGroupRef.current = null;
+      markersRef.current = {};
+    };
+  }, []);
+
+  // Swap tile layers when mode changes (Map / Satellite / Terrain)
+  useEffect(() => {
+    const group = tileLayerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    createTileLayers(mapMode).forEach((layer) => layer.addTo(group));
+  }, [mapMode]);
+
+  // Update pin highlight states and smoothly pan to selected stop
+  useEffect(() => {
+    const map = mapRef.current;
+    CIRCUIT_STOPS.forEach((stop) => {
+      const marker = markersRef.current[stop.id];
+      if (!marker) return;
+      const isSelected = stop.id === selectedId;
+      marker.setIcon(buildPinIcon(stop.order, stop.shortLabel, isSelected));
+      marker.setZIndexOffset(isSelected ? 500 : stop.order * 10);
+    });
+
+    if (!map || !selectedStop || !hasInteractedRef.current) return;
+    map.flyTo([selectedStop.lat, selectedStop.lng], 13, {
+      duration: 0.75,
+    });
+  }, [selectedId, selectedStop]);
+
+  // Keep Leaflet viewport synced when toggling fullscreen
   useEffect(() => {
     if (!fullscreen) {
       document.body.style.overflow = '';
-      return;
+    } else {
+      document.body.style.overflow = 'hidden';
     }
-    document.body.style.overflow = 'hidden';
+
+    const timer = window.setTimeout(() => {
+      mapRef.current?.invalidateSize();
+    }, 80);
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFullscreen(false);
+      if (e.key === 'Escape' && fullscreen) setFullscreen(false);
     };
     window.addEventListener('keydown', onKeyDown);
+
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
+      if (fullscreen) document.body.style.overflow = '';
     };
   }, [fullscreen]);
 
   const handleResetOverview = () => {
     setSelectedId(null);
-    setResetSignal((n) => n + 1);
+    const map = mapRef.current;
+    if (!map) return;
+    map.flyToBounds(L.latLngBounds(ROUTE_COORDS), {
+      padding: [56, 56],
+      maxZoom: 10,
+      duration: 0.75,
+    });
   };
+
+  const googleMapsLink = selectedTour
+    ? `https://www.google.com/maps/search/?api=1&query=${selectedTour.coordinates.lat},${selectedTour.coordinates.lng}`
+    : '';
+  const carWaLink = selectedTour
+    ? buildWhatsAppUrl(
+        `Namasté! I want to book a private car to visit ${selectedTour.title} (${selectedTour.location}). Please share fare.`,
+      )
+    : '';
 
   return (
     <section
@@ -355,7 +351,10 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
                   <button
                     key={stop.id}
                     type="button"
-                    onClick={() => setSelectedId(tour.id)}
+                    onClick={() => {
+                      hasInteractedRef.current = true;
+                      setSelectedId(tour.id);
+                    }}
                     className={`w-full text-left p-2.5 rounded-[14px] border flex items-center gap-3 transition-all cursor-pointer ${
                       active
                         ? 'bg-primary border-gold shadow-md'
@@ -400,14 +399,14 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
             </a>
           </aside>
 
-          {/* Right Live Google Map Frame */}
+          {/* Right Live Free Map Frame (Leaflet — isolated stacking context) */}
           <div
-            className={`order-1 lg:order-2 relative rounded-[18px] sm:rounded-[20px] overflow-hidden border border-gold/45 shadow-2xl bg-primary-dark ${
-              fullscreen ? 'flex-1 h-full min-h-[300px]' : 'h-[395px] sm:h-[480px] lg:h-[520px] w-full'
+            className={`order-1 lg:order-2 relative isolate rounded-[18px] sm:rounded-[20px] overflow-hidden border border-gold/45 shadow-2xl bg-primary-dark ${
+              fullscreen ? 'flex-1 h-full min-h-[300px]' : 'h-[410px] sm:h-[480px] lg:h-[520px] w-full'
             }`}
           >
             {/* Top-Right Controls: Map Type Switcher + Exit Fullscreen */}
-            <div className="absolute top-2 right-2 sm:top-3.5 sm:right-3.5 z-10 flex flex-wrap justify-end items-center gap-1.5 sm:gap-2">
+            <div className="absolute top-2 right-2 sm:top-3.5 sm:right-3.5 z-[1000] flex flex-wrap justify-end items-center gap-1.5 sm:gap-2">
               <div className="inline-flex items-center bg-primary-deep/92 border border-gold/45 rounded-full p-0.5 sm:p-1 shadow-lg">
                 <Layers className="w-3.5 h-3.5 text-gold mx-2 hidden sm:block" aria-hidden="true" />
                 {(['roadmap', 'hybrid', 'terrain'] as MapMode[]).map((mode) => (
@@ -439,55 +438,73 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
               )}
             </div>
 
-            {apiKey ? (
-              <APIProvider apiKey={apiKey} language="en" region="IN" libraries={['marker']}>
-                <GoogleMap
-                  mapId="DEMO_MAP_ID"
-                  internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                  defaultCenter={DEFAULT_CENTER}
-                  defaultZoom={DEFAULT_ZOOM}
-                  mapTypeId={mapMode}
-                  gestureHandling="greedy"
-                  disableDefaultUI
-                  zoomControl
-                  className="w-full h-full"
-                >
-                  <SacredRoutePolyline path={routePath} />
-                  <MapCameraSync
-                    selectedTour={selectedTour}
-                    resetSignal={resetSignal}
+            {/* Leaflet Map Mount */}
+            <div ref={mapContainerRef} className="w-full h-full z-0" />
+
+            {/* Floating Selected Site Card */}
+            {selectedTour && selectedStop && (
+              <div className="absolute top-11 left-2.5 sm:top-3.5 sm:left-3.5 z-[1000] w-[212px] sm:w-[258px] bg-ivory/97 backdrop-blur-md rounded-[14px] sm:rounded-[16px] border border-gold/60 shadow-[0_18px_40px_rgba(4,40,44,0.42)] overflow-hidden text-ink">
+                <div className="relative h-[78px] sm:h-[108px] bg-sky-tint overflow-hidden">
+                  <SafeImage
+                    src={selectedTour.image}
+                    alt={selectedTour.alt}
+                    fallbackTitle={selectedTour.title}
+                    className="w-full h-full object-cover"
                   />
-                  {CIRCUIT_STOPS.map((stop) => {
-                    const tour = TOURS.find((t) => t.id === stop.id);
-                    if (!tour) return null;
-                    return (
-                      <SacredPin
-                        key={tour.id}
-                        tour={tour}
-                        order={stop.order}
-                        selected={selectedId === tour.id}
-                        onSelect={(t) => setSelectedId(t.id)}
-                        onCloseInfo={() => setSelectedId(null)}
-                        onOpenTour={onOpenTour}
-                      />
-                    );
-                  })}
-                </GoogleMap>
-              </APIProvider>
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-ivory/85 gap-3">
-                <Navigation className="w-10 h-10 text-gold" aria-hidden="true" />
-                <p className="font-heading text-[14px] font-bold uppercase text-gold-light">
-                  Google Maps Key Pending
-                </p>
-                <p className="text-[13px] max-w-[360px] text-ivory/75">
-                  Configure <code>VITE_GOOGLE_MAPS_API_KEY</code> to display the interactive Bihar pilgrimage circuit map.
-                </p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    aria-label="Close site card"
+                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-primary-deep/85 border border-gold/55 text-gold-light hover:bg-gold hover:text-primary-deep inline-flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-primary-deep/90 border border-gold/55 text-gold font-heading text-[8.5px] sm:text-[9.5px] font-extrabold uppercase tracking-[0.06em]">
+                    Stop {selectedStop.order} · {selectedTour.badgeLabel}
+                  </span>
+                </div>
+
+                <div className="p-2.5 sm:p-3">
+                  <h4 className="font-heading text-[11.5px] sm:text-[13px] font-extrabold uppercase text-primary-deep leading-tight mb-0.5">
+                    {selectedTour.title}
+                  </h4>
+                  <p className="text-[10px] sm:text-[11px] text-muted mb-2 leading-snug">
+                    {selectedTour.duration} · {selectedTour.departure}
+                  </p>
+                  <div className="flex flex-wrap gap-1 sm:gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenTour(selectedTour)}
+                      className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-primary-deep text-gold-light hover:bg-primary text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.03em] transition-colors cursor-pointer"
+                    >
+                      <span>Guide</span>
+                      <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
+                    </button>
+                    <a
+                      href={carWaLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-[#1F8A5B] hover:bg-[#18704A] text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.03em] transition-colors"
+                    >
+                      <MessageCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
+                      <span>Book Car</span>
+                    </a>
+                    <a
+                      href={googleMapsLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full bg-sky-tint hover:bg-ivory-deep text-primary-deep border border-line text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.03em] transition-colors"
+                    >
+                      <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3" aria-hidden="true" />
+                      <span>Route</span>
+                    </a>
+                  </div>
+                </div>
               </div>
             )}
 
             {/* Bottom Coordinate Strip */}
-            <div className="absolute bottom-7 left-2.5 sm:bottom-3.5 sm:left-3.5 z-10 inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-full bg-primary-deep/92 border border-gold/40 text-[9px] sm:text-[11px] font-medium text-ivory/90 shadow-lg pointer-events-none max-w-[calc(100%-64px)]">
+            <div className="absolute bottom-7 left-2.5 sm:bottom-3.5 sm:left-3.5 z-[1000] inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-full bg-primary-deep/92 border border-gold/40 text-[9px] sm:text-[11px] font-medium text-ivory/90 shadow-lg pointer-events-none max-w-[calc(100%-64px)]">
               <Navigation className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-gold shrink-0" aria-hidden="true" />
               <span className="truncate">Bodh Gaya → Rajgir → Nalanda · 90 km</span>
             </div>

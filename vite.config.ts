@@ -47,7 +47,7 @@ export default defineConfig(() => {
         'three',
         'three/addons/controls/OrbitControls.js',
         'three/addons/environments/RoomEnvironment.js',
-        '@vis.gl/react-google-maps',
+        'leaflet',
       ],
     },
     resolve: {
