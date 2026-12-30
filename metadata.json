@@ -1,0 +1,6 @@
+{
+  "name": "King Travel",
+  "description": "Explore · Experience · Enjoy — Curated domestic and international tours, flight tickets, hotels, visa services, and an interactive 3D destination explorer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
