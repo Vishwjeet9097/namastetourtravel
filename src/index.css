@@ -271,8 +271,8 @@
 }
 
 /* Sacred Teal & Gold theme styling for Leaflet map controls & custom pins */
-.sacred-osm-tiles {
-  filter: sepia(0.14) saturate(0.86) contrast(1.03) brightness(1.01);
+.sacred-map-tiles {
+  filter: saturate(0.94) contrast(1.03);
 }
 
 .sacred-pin-icon {

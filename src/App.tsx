@@ -20,6 +20,8 @@ import { BookingPrefill } from './utils/whatsapp';
 import { usePageSeo } from './hooks/usePageSeo';
 import { RENEWAL_CONFIG, isRenewalNoticeDue } from './utils/renewalNotice';
 import { SacredLoader } from './components/ui/SacredLoader';
+import { getLaunchCountdown } from './utils/launchGate';
+import { ComingSoonPage } from './components/pages/ComingSoonPage';
 
 // Lazy-load secondary pages & modals so initial home load issues far fewer parallel requests
 const TourModal = React.lazy(() =>
@@ -68,6 +70,9 @@ const PageLoader: React.FC = () => (
 );
 
 export default function App() {
+  const [isLaunched, setIsLaunched] = useState<boolean>(() =>
+    getLaunchCountdown().isLive,
+  );
   const [activePage, setActivePage] = useState<PageId>(() =>
     typeof window !== 'undefined' ? getPageFromHash() : 'home',
   );
@@ -81,12 +86,13 @@ export default function App() {
   usePageSeo(activePage);
 
   useEffect(() => {
+    if (!isLaunched) return;
     if (!isRenewalNoticeDue(RENEWAL_CONFIG.noticeDate)) return;
     const timer = window.setTimeout(() => {
       setRenewalOpen(true);
     }, RENEWAL_CONFIG.delayMs);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isLaunched]);
 
   const navigateTo = useCallback((page: PageId) => {
     setActivePage(page);
@@ -160,6 +166,14 @@ export default function App() {
     });
     setAdviceOpen(true);
   };
+
+  const handleLaunch = useCallback(() => {
+    setIsLaunched(true);
+  }, []);
+
+  if (!isLaunched) {
+    return <ComingSoonPage onLaunch={handleLaunch} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory text-ink">

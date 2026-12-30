@@ -89,26 +89,50 @@ function createTileLayers(mode: MapMode): L.TileLayer[] {
 
   if (mode === 'terrain') {
     return [
-      L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap &copy; OpenTopoMap',
-        maxZoom: 17,
-      }),
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri &mdash; World Topo',
+          className: 'sacred-map-tiles',
+          maxZoom: 19,
+        },
+      ),
     ];
   }
 
-  // Default "Map": permanently free OpenStreetMap Standard tiles with warm theme tint
+  // Default "Map": permanently free Esri World Street Map (works on localhost & production, zero API key)
   return [
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-      className: 'sacred-osm-tiles',
-      maxZoom: 19,
-    }),
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri &mdash; World Street Map',
+        className: 'sacred-map-tiles',
+        maxZoom: 19,
+      },
+    ),
   ];
 }
 
-function buildPinIcon(order: number, label: string, selected: boolean): L.DivIcon {
+function buildPinIcon(
+  order: number,
+  label: string,
+  selected: boolean,
+  showLabel: boolean,
+): L.DivIcon {
+  if (!showLabel) {
+    const html = `
+      <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-gold bg-primary-deep text-gold-light inline-flex items-center justify-center font-heading text-[10px] sm:text-[11px] font-extrabold shadow-[0_6px_14px_rgba(4,40,44,0.42)] hover:scale-110 hover:bg-gold hover:text-primary-deep hover:border-primary-deep transition-all cursor-pointer">${order}</div>
+    `;
+    return L.divIcon({
+      className: 'sacred-pin-icon',
+      html,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+  }
+
   const pillClass = selected
-    ? 'bg-gold text-primary-deep border-primary-deep scale-105 sm:scale-110'
+    ? 'bg-gold text-primary-deep border-primary-deep scale-105'
     : 'bg-primary-deep text-gold-light border-gold hover:scale-105';
   const badgeClass = selected
     ? 'bg-primary-deep text-gold'
@@ -125,14 +149,14 @@ function buildPinIcon(order: number, label: string, selected: boolean): L.DivIco
     className: 'sacred-pin-icon',
     html,
     iconSize: undefined,
-    iconAnchor: [48, 16],
+    iconAnchor: [52, 16],
   });
 }
 
 /**
  * Free, zero-API-key interactive Leaflet map showcasing the Bihar Buddhist
  * Pilgrimage Circuit (Bodh Gaya, Great Buddha Statue, Rajgir, and Nalanda)
- * with OpenStreetMap, Esri Satellite, and OpenTopoMap terrain modes.
+ * using Esri World Street Map, World Imagery (Satellite), and World Topo Map.
  */
 export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
   onOpenTour,
@@ -146,6 +170,7 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>('mahabodhi-temple');
   const [mapMode, setMapMode] = useState<MapMode>('roadmap');
   const [fullscreen, setFullscreen] = useState(false);
+  const [currentZoom, setCurrentZoom] = useState<number>(DEFAULT_ZOOM);
 
   const selectedTour = TOURS.find((t) => t.id === selectedId) || null;
   const selectedStop = CIRCUIT_STOPS.find((s) => s.id === selectedId) || null;
@@ -189,7 +214,12 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
     // Pinned sacred stops
     CIRCUIT_STOPS.forEach((stop) => {
       const marker = L.marker([stop.lat, stop.lng], {
-        icon: buildPinIcon(stop.order, stop.shortLabel, stop.id === 'mahabodhi-temple'),
+        icon: buildPinIcon(
+          stop.order,
+          stop.shortLabel,
+          stop.id === 'mahabodhi-temple',
+          stop.id === 'mahabodhi-temple',
+        ),
         title: stop.label,
         zIndexOffset: stop.id === 'mahabodhi-temple' ? 500 : stop.order * 10,
       }).addTo(map);
@@ -202,10 +232,17 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
       markersRef.current[stop.id] = marker;
     });
 
-    // Fit full circuit cleanly on initial load
+    const isWide = window.innerWidth >= 640;
+    // Fit full circuit cleanly on initial load, offsetting away from the left site card on desktop
     map.fitBounds(L.latLngBounds(ROUTE_COORDS), {
-      padding: [56, 56],
+      paddingTopLeft: isWide ? [290, 64] : [36, 175],
+      paddingBottomRight: [48, 56],
       maxZoom: 10,
+    });
+    setCurrentZoom(map.getZoom());
+
+    map.on('zoomend', () => {
+      setCurrentZoom(map.getZoom());
     });
 
     mapRef.current = map;
@@ -226,17 +263,21 @@ export const InteractiveGlobe3D: React.FC<InteractiveGlobe3DProps> = ({
     createTileLayers(mapMode).forEach((layer) => layer.addTo(group));
   }, [mapMode]);
 
-  // Update pin highlight states and smoothly pan to selected stop
+  // Update pin highlight states & compact/expanded labels based on zoom
   useEffect(() => {
-    const map = mapRef.current;
     CIRCUIT_STOPS.forEach((stop) => {
       const marker = markersRef.current[stop.id];
       if (!marker) return;
       const isSelected = stop.id === selectedId;
-      marker.setIcon(buildPinIcon(stop.order, stop.shortLabel, isSelected));
+      const showLabel = isSelected || currentZoom >= 13;
+      marker.setIcon(buildPinIcon(stop.order, stop.shortLabel, isSelected, showLabel));
       marker.setZIndexOffset(isSelected ? 500 : stop.order * 10);
     });
+  }, [selectedId, currentZoom]);
 
+  // Smoothly fly camera only when the user selects a different stop
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !selectedStop || !hasInteractedRef.current) return;
     map.flyTo([selectedStop.lat, selectedStop.lng], 13, {
       duration: 0.75,
